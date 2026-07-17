@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum CardType {
+  ATTACK
+  DEFENSE
+  BUFF
+  DEBUFF
+  UTILITY
+}
+
+enum CardRarity {
+  COMMON
+  RARE
+  EPIC
+  LEGENDARY
+}
+
+enum RunStatus {
+  ACTIVE
+  VICTORY
+  DEFEAT
+  ABANDONED
+}
+
+model User {
+  id                Int        @id @default(autoincrement())
+  email             String     @unique @db.VarChar(255)
+  passwordHash      String     @map("password_hash") @db.VarChar(255)
+  nickname          String     @db.VarChar(50)
+  level             Int        @default(1)
+  experience        Int        @default(0)
+  softCurrency      Int        @default(1000) @map("soft_currency")
+  hardCurrency      Int        @default(0) @map("hard_currency")
+  energy            Int        @default(100)
+  lastEnergyRestore DateTime   @default(now()) @map("last_energy_restore")
+  createdAt         DateTime   @default(now()) @map("created_at")
+  updatedAt         DateTime   @updatedAt @map("updated_at")
+  cards             UserCard[]
+  runs              Run[]
+
+  @@index([email], map: "idx_email")
+  @@map("users")
+}
+
+model Card {
+  id          Int        @id @default(autoincrement())
+  name        String     @db.VarChar(100)
+  type        CardType
+  energyCost  Int        @default(1) @map("energy_cost")
+  description String?    @db.Text
+  baseValue   Int        @map("base_value")
+  rarity      CardRarity @default(COMMON)
+  effectKey   String     @default("deal_stress") @map("effect_key") @db.VarChar(50)
+  flavor      String?    @db.VarChar(255)
+  userCards   UserCard[]
+
+  @@map("cards")
+}
+
+model UserCard {
+  id       Int     @id @default(autoincrement())
+  userId   Int     @map("user_id")
+  cardId   Int     @map("card_id")
+  isInDeck Boolean @default(false) @map("is_in_deck")
+  level    Int     @default(1)
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card     Card    @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isInDeck], map: "idx_user_deck")
+  @@map("user_cards")
+}
+
+model Opponent {
+  id          Int    @id @default(autoincrement())
+  name        String @db.VarChar(100)
+  maxStress   Int    @default(50) @map("max_stress")
+  attackPower Int    @default(8) @map("attack_power")
+  floorMin    Int    @default(1) @map("floor_min")
+  floorMax    Int    @default(1) @map("floor_max")
+  runs        Run[]
+
+  @@map("opponents")
+}
+
+model Run {
+  id          String    @id @db.VarChar(64)
+  userId      Int       @map("user_id")
+  floor       Int       @default(1)
+  status      RunStatus @default(ACTIVE)
+  energySpent Int       @default(15) @map("energy_spent")
+  opponentId  Int       @map("opponent_id")
+  rewardSoft  Int       @default(0) @map("reward_soft")
+  rewardXp    Int       @default(0) @map("reward_xp")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opponent    Opponent  @relation(fields: [opponentId], references: [id])
+
+  @@index([userId, status])
+  @@map("runs")
+}
